@@ -161,10 +161,11 @@ func (e *multierror) Error() string {
 }
 
 func parserMode() parser.Mode {
+	mode := parser.SkipObjectResolution | parser.ParseComments
 	if *allErrors {
-		return parser.ParseComments | parser.AllErrors
+		mode |= parser.AllErrors
 	}
-	return parser.ParseComments
+	return mode
 }
 
 func processFile(fset *token.FileSet, src []byte, filename string) (*ast.File, error) {
