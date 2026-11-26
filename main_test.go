@@ -2,168 +2,201 @@ package main
 
 import (
 	"bytes"
-	"fmt"
-	"go/format"
-	"go/scanner"
-	"go/token"
-	"io/ioutil"
+	"flag"
+	"io"
+	"maps"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/nishanths/dedupimport/internal/diff"
 )
 
-func outPath(p string) string { return strings.TrimSuffix(p, ".go") + ".out" }
-func errPath(p string) string { return strings.TrimSuffix(p, ".go") + ".err" }
-
-func equalBytes(t *testing.T, a, b []byte, normalize func([]byte) []byte) {
-	t.Helper()
-	if normalize != nil {
-		a = normalize(a)
-		b = normalize(b)
-	}
-	if !bytes.Equal(a, b) {
-		t.Errorf(`bytes not equal
-want: %s
-got:  %s
-`, a, b)
-	}
-}
-
-func parseFlags(p string) {
-	// Get the first line.
-	b, err := ioutil.ReadFile(p)
-	if err != nil {
-		panic(fmt.Sprintf("failed to read file: %s", p))
-	}
-	idx := bytes.IndexByte(b, '\n')
-	if idx == -1 {
-		panic(fmt.Sprintf("no lines in file: %s", p))
-	}
-	// Does it have the prefix?
-	const prefix = "//dedupimport"
-	line := string(b[:idx])
-	if !strings.HasPrefix(line, prefix) {
-		return
-	} else {
-		line = strings.TrimPrefix(line, prefix)
-	}
-	// Parse.
-	args := strings.Fields(line)
-	for i := 0; i < len(args); {
-		arg := args[i]
-		switch arg {
-		case "-keep":
-			i++
-			*strategy = args[i]
-		case "-i":
-			*importOnly = true
-		default:
-			panic("unhandled flag")
-		}
-		i++
-	}
-}
-
-func resetFlags() {
-	*strategy = "unnamed"
-	*importOnly = false
-}
-
-func TestAll(t *testing.T) {
-	fset := token.NewFileSet() // use the same fset
-	filenames := []string{
-		"testdata/cannot.go",
-		"testdata/example.go",
-		"testdata/named.go",
-		"testdata/comment.go",
-		"testdata/first1.go",
-		"testdata/first2.go",
-		"testdata/removed-comments.go",
-		"testdata/plenty-imports.go",
-		"testdata/dotimport.go",
-		"testdata/space.go",
-		"testdata/space-all1.go",
-		"testdata/space-all2.go",
-		"testdata/samename.go",
-		"testdata/packagename.go",
-		"testdata/scope1.go",
-		"testdata/scope2.go",
-		"testdata/misc.go",
-		"testdata/invalid-ident.go",
-		"testdata/import-only.go",
-		"testdata/scopeafter1.go",
-		"testdata/scopeafter2.go",
-		"testdata/shortvar.go",
+func Test(t *testing.T) {
+	type testcase struct {
+		filename    string
+		keep        keepStrategy
+		importsOnly bool
 	}
 
-	for _, path := range filenames {
-		t.Run(path, func(t *testing.T) {
-			resetFlags()
-			parseFlags(path)
-			runOneFile(t, fset, path)
+	// TODO: these test files could be shorter and more focused.
+	testcases := []testcase{
+		// old
+		{"cannot.go", keepUnnamed, false},
+		{"comment.go", keepComment, false},
+		{"dotimport.go", keepUnnamed, false},
+		{"example.go", keepUnnamed, false},
+		{"example2.go", keepUnnamed, false},
+		{"first1.go", keepFirst, false},
+		{"first2.go", keepFirst, false},
+		{"importsonly.go", keepUnnamed, true},
+		{"invalidident.go", keepUnnamed, false},
+		{"misc.go", keepUnnamed, false},
+		{"named.go", keepNamed, false},
+		{"packagename.go", keepUnnamed, false},
+		{"packagename_v2.go", keepUnnamed, false},
+		{"plentyimports.go", keepUnnamed, false},
+		{"removedcomments.go", keepUnnamed, false},
+		{"samename.go", keepUnnamed, false},
+		{"scope1.go", keepUnnamed, false},
+		{"scope2.go", keepUnnamed, false},
+		{"scopeafter1.go", keepUnnamed, false},
+		{"scopeafter2.go", keepUnnamed, false},
+		{"shortvar.go", keepUnnamed, false},
+		{"space.go", keepUnnamed, false},
+		{"spaceall1.go", keepUnnamed, false},
+		{"spaceall2.go", keepUnnamed, false},
+
+		{"typespec1.go", keepUnnamed, false},
+		{"typespec2.go", keepUnnamed, false},
+	}
+
+	for _, tc := range testcases {
+		t.Run(tc.filename, func(t *testing.T) {
+			keep = tc.keep
+			*importsOnly = tc.importsOnly
+			testFile(t, filepath.Join("testdata", tc.filename))
 		})
 	}
 }
 
-func runOneFile(t *testing.T, fset *token.FileSet, path string) {
-	src, err := ioutil.ReadFile(path)
-	if err != nil {
-		t.Fatalf("failed to read file: %s", err)
-	}
-
-	outContent, err := ioutil.ReadFile(outPath(path))
-	if err != nil {
-		if !os.IsNotExist(err) {
-			t.Fatalf("failed to read out file: %s", err)
+func testFile(t *testing.T, path string) {
+	outpath := func(p string) string { return strings.TrimSuffix(p, ".go") + ".out" }
+	errpath := func(p string) string { return strings.TrimSuffix(p, ".go") + ".err" }
+	data := func(b []byte, err error) []byte {
+		if os.IsNotExist(err) {
+			return nil
 		}
-	}
-
-	errContent, err := ioutil.ReadFile(errPath(path))
-	if err != nil {
-		if !os.IsNotExist(err) {
-			t.Fatalf("failed to read err file: %s", err)
-		}
-	}
-
-	var outBuf, errBuf bytes.Buffer
-	changedFile, err := processFile(fset, src, path)
-	if err != nil {
-		scanner.PrintError(&errBuf, err)
-		equalBytes(t, errContent, errBuf.Bytes(), bytes.TrimSpace)
-		return
-	}
-
-	if changedFile != nil {
-		err = format.Node(&outBuf, fset, changedFile)
 		if err != nil {
-			t.Errorf("unexpected error formatting file: %s", err)
+			t.Fatal(err)
 		}
-		equalBytes(t, outContent, outBuf.Bytes(), bytes.TrimSpace)
+		return b
+	}
+
+	wantout := data(os.ReadFile(outpath(path)))
+	wanterr := data(os.ReadFile(errpath(path)))
+
+	var stdout, stderr bytes.Buffer
+	handleFile(false, path, &stdout, &stderr)
+
+	if !bytes.Equal(wantout, stdout.Bytes()) {
+		t.Errorf("stdout differs")
+		t.Logf("%s\n", diff.Diff("want", wantout, "got", stdout.Bytes()))
+	}
+
+	if !bytes.Equal(wanterr, stderr.Bytes()) {
+		t.Errorf("stderr differs")
+		t.Logf("%s\n", diff.Diff("want", wanterr, "got", stderr.Bytes()))
 	}
 }
 
-func TestGuessPackageName(t *testing.T) {
+func TestGuessPkgName(t *testing.T) {
 	type testcase struct {
-		importPath string
-		expect     string
+		path string
+		want string
 	}
 	testcases := []testcase{
-		{"github.com/foo/bar", "bar"},
-		{"github.com/foo/bar/v2", "bar"},
-		{"github.com/foo/go-bar/v2", "bar"},
-		{"github.com/foo/bar-go/v2", "bar"},
+		{"example.com/code/bar", "bar"},
+		{"example.com/code/bar/v2", "bar"},
+		{"example.com/code/go-bar/v2", "bar"},
+		{"example.com/code/bar-go/v2", "bar"},
 		{"gopkg.in/yaml.v2", "yaml"},
 		{"gopkg.in/go-yaml.v2", "yaml"},
 		{"gopkg.in/yaml-go.v2", "yaml"},
-		{"github.com/nishanths/go-xkcd", "xkcd"},
-		{"github.com/nishanths/lyft-go", "lyft"},
+		{"example.com/code/go-baz", "baz"},
+		{"example.com/code/quux-go", "quux"},
 	}
-	for _, tt := range testcases {
-		t.Run(tt.importPath, func(t *testing.T) {
-			got := guessPackageName(tt.importPath)
-			if tt.expect != got {
-				t.Errorf("expected: %s, got: %s", tt.expect, got)
+	for _, tc := range testcases {
+		got := guessPkgName(tc.path)
+		if tc.want != got {
+			t.Errorf("path %s: want: %s, got: %s", tc.path, tc.want, got)
+		}
+	}
+}
+
+func TestFlags(t *testing.T) {
+	t.Run("keep", func(t *testing.T) {
+		type testcase struct {
+			args  []string
+			want  keepStrategy
+			error string
+		}
+		testcases := []testcase{
+			{[]string{"-k", ""}, "", "invalid argument: "},
+			{[]string{"-k", " "}, "", "invalid argument:  "},
+			{[]string{"-k", "abc"}, "", "invalid argument: abc"},
+			{[]string{"-k", " first"}, "", "invalid argument:  first"},
+			{[]string{"-k", "first"}, keepFirst, ""},
+			{[]string{"-k", "comment"}, keepComment, ""},
+			{[]string{"-k", "named"}, keepNamed, ""},
+			{[]string{"-k", "unnamed"}, keepUnnamed, ""},
+		}
+		for _, tc := range testcases {
+			var k keepStrategy
+			fs := flag.NewFlagSet(t.Name(), flag.ContinueOnError)
+			fs.SetOutput(io.Discard)
+			fs.Var(&k, "k", "")
+
+			err := fs.Parse(tc.args)
+
+			switch {
+			case err == nil && tc.error != "":
+				t.Errorf("%v: got nil error, want: %q", tc.args, tc.error)
+			case err != nil && tc.error == "":
+				t.Errorf("%v: got error %q, want nil", tc.args, err)
+			case err != nil && !strings.HasSuffix(err.Error(), tc.error):
+				t.Errorf("%v: got error %q, want %q", tc.args, err, tc.error)
+			case k != tc.want:
+				t.Errorf("%v: got: %v, want: %v", tc.args, k, tc.want)
 			}
-		})
-	}
+		}
+	})
+
+	t.Run("map", func(t *testing.T) {
+		type testcase struct {
+			args  []string
+			want  map[string]string
+			error string
+		}
+		testcases := []testcase{
+			{[]string{"-m", ""}, nil, "malformed argument: "},
+			{[]string{"-m", " "}, nil, "malformed argument:  "},
+			{[]string{"-m", "="}, nil, "malformed argument: ="},
+			{[]string{"-m", "word1"}, nil, "malformed argument: word1"},
+			{[]string{"-m", "word1 word2"}, nil, "malformed argument: word1 word2"},
+			{[]string{"-m", " =   "}, map[string]string{" ": "   "}, ""},
+			{[]string{"-m", "a=x", "-m", "word1", "-m", "b=y"}, map[string]string{"a": "x"}, "malformed argument: word1"},
+			{[]string{"-m", "a=x"}, map[string]string{"a": "x"}, ""},
+			{[]string{
+				"-m", "a=x",
+				"-m", "foo/bar=quux",
+				"-m", "a=y",
+				"-m", " key whitespace = value whitespace ",
+			}, map[string]string{
+				"a":                "y",
+				"foo/bar":          "quux",
+				" key whitespace ": " value whitespace ",
+			}, ""},
+		}
+		for _, tc := range testcases {
+			var m mapFlag
+			fs := flag.NewFlagSet(t.Name(), flag.ContinueOnError)
+			fs.SetOutput(io.Discard)
+			fs.Var(&m, "m", "")
+
+			err := fs.Parse(tc.args)
+
+			switch {
+			case err == nil && tc.error != "":
+				t.Errorf("%v: got nil error, want: %q", tc.args, tc.error)
+			case err != nil && tc.error == "":
+				t.Errorf("%v: got error %q, want nil", tc.args, err)
+			case err != nil && !strings.HasSuffix(err.Error(), tc.error):
+				t.Errorf("%v: got error %q, want %q", tc.args, err, tc.error)
+			case !maps.Equal(m.m, tc.want):
+				t.Errorf("%v: got: %v, want: %v", tc.args, m, tc.want)
+			}
+		}
+	})
 }

@@ -1,0 +1,13 @@
+package a
+
+import "fmt"
+
+type T1[f any] struct {
+	y f.Formatter
+	z fmt.Formatter
+}
+
+type T2 struct {
+	y fmt.Formatter
+	z fmt.Formatter
+}

@@ -1,5 +1,3 @@
-//dedupimport -keep first
-
 package pkg
 
 import "strings"

@@ -3,9 +3,15 @@ package pkg
 import "ast"
 import tree "tree"
 
+// named encoding-json
+
+// in between
+
 // unnamed encoding-json
 import "encoding/json"
 import "math"
+
+// math-bits
 
 // fmt's doc comment
 import "fmt" // fmt should move above

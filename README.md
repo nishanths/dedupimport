@@ -1,46 +1,44 @@
-## dedupimport
+# dedupimport
 
-[![Build Status](https://travis-ci.org/nishanths/dedupimport.svg?branch=master)](https://travis-ci.org/nishanths/dedupimport) [![Godoc](https://godoc.org/github.com/nishanths/dedupimport?status.svg)](http://godoc.org/github.com/nishanths/dedupimport)
+Command dedupimport finds and removes duplicate imports in a Go source file.
 
-Remove duplicate imports that have the same import path but different import
-names.
+The command can be installed using "go install".
 
 ```
-go get -u github.com/nishanths/dedupimport
+go install github.com/nishanths/dedupimport@latest
 ```
-See [godoc](https://godoc.org/github.com/nishanths/dedupimport) for flags and usage.
+
+Documentation: <https://pkg.go.dev/github.com/nishanths/dedupimport>
 
 ## Example
 
-Given the file
+Given the following file and the default flags
 
 ```
-package pkg
+package a
 
 import (
-	"code.org/frontend"
-	fe "code.org/frontend"
+	"example.org/code/backend"
+	be "example.org/code/backend"
 )
 
-var client frontend.Client
-var server fe.Server
+var client backend.Client
+var server be.Server
+
+func send(req be.Request) {}
 ```
 
-running dedupimport on it with default options
+the result is
 
 ```
-dedupimport file.go
-```
-
-will produce
-
-```
-package pkg
+package a
 
 import (
-	"code.org/frontend"
+	"example.org/code/backend"
 )
 
-var client frontend.Client
-var server frontend.Server
+var client backend.Client
+var server backend.Server
+
+func send(req backend.Request) {}
 ```

@@ -1,0 +1,2 @@
+testdata/invalidident.go:3:8: cannot determine package name of import "foo.org/9io"
+testdata/invalidident.go:6:8: cannot determine package name of import "go"

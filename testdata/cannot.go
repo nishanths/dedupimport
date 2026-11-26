@@ -1,13 +1,13 @@
-package pkg
+package a
 
 import (
-	u "net/url"
 	"net/url"
+	urlpkg "net/url"
 )
 
-var google = url.QueryEscape("https://google.com/?q=something")
+var google = &url.URL{Host: "google.com"}
 
 func fetch(url string) {
-	_, _ = u.Parse(url)
-	// ... other stuff ...
+	x, err := urlpkg.Parse(url)
+	// ...
 }

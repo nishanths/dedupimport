@@ -1,0 +1,1 @@
+testdata/typespec1.go:12:4: cannot rewrite f.Formatter -> fmt.Formatter: identifier fmt does not denote package of import "fmt"

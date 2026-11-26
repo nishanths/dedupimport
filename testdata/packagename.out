@@ -1,9 +1,9 @@
 package pkg
 
 import (
-	"github.com/foo/shellutil"
-	"github.com/nishanths/go-hgconfig"
-	"github.com/nishanths/lyft-go"
+	"example.com/code/abc-go"
+	"example.com/code/go-xyz"
+	"example.com/foo/shellutil"
 	"google.io/meta/v1"
 	"gopkg.in/go-git.v3"
 )
@@ -14,8 +14,8 @@ func foo() {
 	{
 		_ = meta.x
 	}
-	_ = hgconfig.x
+	_ = xyz.x
 	{
-		_ = lyft.x
+		_ = abc.x
 	}
 }

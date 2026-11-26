@@ -1,0 +1,11 @@
+package pkg
+
+// c0
+import (
+	// c1
+	//
+	// c2
+	"math" // c3
+)
+
+// c6

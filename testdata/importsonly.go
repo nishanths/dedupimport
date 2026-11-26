@@ -1,9 +1,6 @@
-//dedupimport -i
+// This file is a copy of scope1.go.
 
 package pkg
-
-// This is a copy of scope1.go
-// with the -i flag.
 
 import (
 	"fmt"

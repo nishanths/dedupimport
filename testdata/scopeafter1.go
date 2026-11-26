@@ -1,8 +1,5 @@
 package pkg
 
-// Original built and running: https://play.golang.org/p/32aD9NLoN4
-// Rewritten output built and running: https://play.golang.org/p/gcQGANBuEM
-
 import (
 	"fmt"
 	f "fmt"

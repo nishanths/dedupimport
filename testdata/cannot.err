@@ -1,1 +1,1 @@
-testdata/cannot.go:11:9: cannot rewrite u -> url: identifier url in scope might not be referring to the import
+testdata/cannot.go:11:12: cannot rewrite urlpkg.Parse -> url.Parse: identifier url does not denote package of import "net/url"

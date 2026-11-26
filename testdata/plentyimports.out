@@ -1,0 +1,18 @@
+package pkg
+
+import (
+	"fmt"
+	. "fmt"
+)
+
+import (
+	"math"
+)
+
+// will fail to compile since the name l is repeated,
+// but we need to fmt this correctly regardless.
+
+import t "encoding/json"
+
+import tt "crypto/sha1"
+import tt "crypto/sha256"

@@ -1,14 +1,14 @@
-//dedupimport -keep comment
+// a comment
 
 package pkg
 
 import (
-	"code.org/frontend"
-	"code.org/frontend" // line comment
+	"code.org/backend"
+	"code.org/backend" // line comment
 )
 
 import (
-	fe "code.org/frontend"
+	be "code.org/backend"
 )
 
-var x = frontend.Client
+var x = backend.Client

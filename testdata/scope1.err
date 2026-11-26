@@ -1,4 +1,4 @@
-testdata/scope1.go:18:6: cannot rewrite f -> fmt: identifier fmt in scope might not be referring to the import
-testdata/scope1.go:31:3: cannot rewrite f -> fmt: identifier fmt in scope might not be referring to the import
-testdata/scope1.go:43:2: cannot rewrite x -> bits: identifier bits in scope might not be referring to the import
-testdata/scope1.go:53:6: cannot rewrite m -> math: identifier math in scope might not be referring to the import
+testdata/scope1.go:18:6: cannot rewrite f.Formatter -> fmt.Formatter: identifier fmt does not denote package of import "fmt"
+testdata/scope1.go:31:3: cannot rewrite f.Sprint -> fmt.Sprint: identifier fmt does not denote package of import "fmt"
+testdata/scope1.go:43:2: cannot rewrite x.TrailingZeros -> bits.TrailingZeros: identifier bits does not denote package of import "math/bits"
+testdata/scope1.go:53:6: cannot rewrite m.Cos -> math.Cos: identifier math does not denote package of import "math"

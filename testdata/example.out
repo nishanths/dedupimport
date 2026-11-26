@@ -1,9 +1,10 @@
-package pkg
+package a
 
 import (
-	"code.org/frontend"
+	"example.org/code/backend"
 )
 
-var client frontend.Client
+var client backend.Client
+var server backend.Server
 
-func send(req frontend.Request) {}
+func send(req backend.Request) {}

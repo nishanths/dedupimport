@@ -1,5 +1,3 @@
-//dedupimport -keep named
-
 package pkg
 
 import mathlib "math"
